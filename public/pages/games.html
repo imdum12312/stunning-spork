@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KRONOS V2 — Games</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+html,body{width:100%;height:100%;overflow:hidden}
+:root{--bg:#000;--dim:#444;--text:#ccc;--font:'Figtree',sans-serif;}
+body{background:var(--bg);color:var(--text);font-family:var(--font);display:flex;height:100vh;}
+body::before{content:'';position:fixed;inset:0;z-index:0;background-image:radial-gradient(circle,rgba(255,255,255,.09) 1px,transparent 1px);background-size:26px 26px;pointer-events:none;}
+body::after{content:'';position:fixed;inset:0;z-index:0;background:radial-gradient(ellipse 70% 70% at 50% 50%,transparent 30%,#000 100%);pointer-events:none;}
+
+.sidebar{position:relative;z-index:20;width:48px;height:calc(100vh - 24px);margin:12px 0 12px 8px;display:flex;flex-direction:column;align-items:center;padding:12px 0;background:#141414;border-radius:14px;border:1px solid rgba(255,255,255,.07);flex-shrink:0;gap:2px;}
+.nav-item{width:34px;height:34px;border-radius:9px;display:flex;align-items:center;justify-content:center;border:none;background:transparent;color:var(--dim);cursor:pointer;text-decoration:none;outline:none;transition:color .15s,background .15s;}
+.nav-item svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-linecap:round;stroke-linejoin:round;}
+.nav-item:hover{color:#aaa;background:rgba(255,255,255,.06);}
+.nav-item.active{color:#fff;background:rgba(255,255,255,.1);}
+.sidebar-spacer{flex:1;}
+
+.main{position:relative;z-index:10;flex:1;display:flex;flex-direction:column;overflow:hidden;}
+
+.top-bar{padding:18px 20px 0;flex-shrink:0;display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+.page-title{font-size:20px;font-weight:900;color:rgba(255,255,255,.85);letter-spacing:-.02em;}
+.page-count{font-size:11px;font-weight:600;color:var(--dim);background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.07);border-radius:99px;padding:2px 10px;}
+
+.source-tabs{display:flex;gap:3px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);border-radius:10px;padding:3px;}
+.src-tab{padding:5px 14px;border-radius:7px;border:none;background:transparent;color:var(--dim);font-family:var(--font);font-size:12px;font-weight:700;cursor:pointer;transition:all .15s;white-space:nowrap;}
+.src-tab.active{background:rgba(255,255,255,.1);color:#fff;}
+.src-tab:hover:not(.active){color:#aaa;}
+
+.search-row{padding:10px 20px 0;flex-shrink:0;position:relative;}
+.search-row input{width:340px;max-width:100%;height:34px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);border-radius:999px;padding:0 14px 0 34px;color:#fff;font-family:var(--font);font-size:13px;outline:none;transition:background .2s,border-color .2s;}
+.search-row input::placeholder{color:rgba(255,255,255,.25);}
+.search-row input:focus{background:rgba(255,255,255,.09);border-color:rgba(255,255,255,.16);}
+.search-row svg{position:absolute;left:34px;top:50%;transform:translateY(-50%);width:14px;height:14px;stroke:rgba(255,255,255,.3);fill:none;stroke-linecap:round;stroke-width:2;pointer-events:none;}
+
+/* Grid */
+.games-grid{flex:1;overflow-y:auto;padding:14px 20px 24px;display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;align-content:start;}
+.games-grid::-webkit-scrollbar{width:4px;}
+.games-grid::-webkit-scrollbar-thumb{background:rgba(255,255,255,.1);border-radius:4px;}
+
+/* Card */
+.game-card{
+  border-radius:12px;overflow:hidden;cursor:pointer;
+  background:#111;border:1px solid rgba(255,255,255,.07);
+  display:flex;flex-direction:column;
+  transition:transform .15s,border-color .15s,box-shadow .15s;
+}
+.game-card:hover{transform:translateY(-3px);border-color:rgba(255,255,255,.18);box-shadow:0 8px 24px rgba(0,0,0,.5);}
+.game-card:active{transform:translateY(0);}
+
+/* thumbnail area - fixed 16:9 ratio */
+.card-thumb{
+  width:100%;
+  aspect-ratio:16/9;
+  position:relative;
+  overflow:hidden;
+  background:#0d0d0d;
+  flex-shrink:0;
+}
+.card-thumb img{
+  position:absolute;inset:0;
+  width:100%;height:100%;
+  object-fit:cover;
+  display:block;
+  opacity:0;
+  transition:opacity .3s;
+}
+.card-thumb img.loaded{opacity:1;}
+.card-thumb .thumb-fallback{
+  position:absolute;inset:0;
+  display:flex;align-items:center;justify-content:center;
+  font-size:28px;font-weight:900;font-family:var(--font);
+  color:rgba(255,255,255,.18);
+  letter-spacing:-.02em;
+}
+
+/* label */
+.card-label{
+  padding:8px 10px 9px;
+  font-size:12px;font-weight:700;
+  color:rgba(255,255,255,.8);
+  line-height:1.3;
+  background:#111;
+}
+.card-sublabel{font-size:10px;color:var(--dim);margin-top:2px;font-weight:500;}
+
+.no-results{grid-column:1/-1;text-align:center;padding:60px 0;font-size:13px;font-weight:700;color:rgba(255,255,255,.15);letter-spacing:.06em;}
+.status-msg{grid-column:1/-1;text-align:center;padding:60px 0;font-size:13px;color:rgba(255,255,255,.2);}
+
+/* Viewer */
+#viewer{position:fixed;inset:0;z-index:200;display:none;flex-direction:column;background:#000;}
+#viewer.open{display:flex;}
+#viewer-bar{height:44px;background:#0d0d0d;border-bottom:1px solid rgba(255,255,255,.07);display:flex;align-items:center;gap:6px;padding:0 12px;flex-shrink:0;}
+#viewer-title{flex:1;font-size:13px;font-weight:700;color:rgba(255,255,255,.7);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;}
+.vbtn{width:30px;height:30px;border-radius:8px;background:rgba(255,255,255,.05);border:none;color:#777;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0;transition:background .12s,color .12s;}
+.vbtn:hover{background:rgba(255,255,255,.12);color:#fff;}
+.vbtn svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-linecap:round;stroke-linejoin:round;}
+#vesc{font-size:10px;color:rgba(255,255,255,.18);white-space:nowrap;flex-shrink:0;}
+#viewer-frame{flex:1;border:none;width:100%;background:#111;}
+</style>
+</head>
+<body>
+
+<!-- Viewer -->
+<div id="viewer">
+  <div id="viewer-bar">
+    <button class="vbtn" id="vbtn-back"><svg viewBox="0 0 24 24" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg></button>
+    <button class="vbtn" id="vbtn-refresh">&#10227;</button>
+    <button class="vbtn" id="vbtn-blank"><svg viewBox="0 0 24 24" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/></svg></button>
+    <button class="vbtn" id="vbtn-full">⛶</button>
+    <span id="viewer-title">Game</span>
+    <span id="vesc">ESC to close</span>
+  </div>
+  <iframe id="viewer-frame" sandbox="allow-forms allow-modals allow-pointer-lock allow-popups allow-same-origin allow-scripts" allowfullscreen></iframe>
+</div>
+
+<!-- Sidebar -->
+<nav class="sidebar">
+  <a class="nav-item" href="/"><svg viewBox="0 0 24 24" stroke-width="1.8"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 01-1 1H4a1 1 0 01-1-1V9.5z"/><path d="M9 21V12h6v9"/></svg></a>
+  <a class="nav-item active" href="/pages/games.html"><svg viewBox="0 0 24 24" stroke-width="1.8"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 12h4M8 10v4"/><circle cx="15" cy="11" r=".8" fill="currentColor" stroke="none"/><circle cx="17" cy="13" r=".8" fill="currentColor" stroke="none"/></svg></a>
+  <a class="nav-item" href="/pages/apps.html"><svg viewBox="0 0 24 24" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></a>
+  <a class="nav-item" href="/"><svg viewBox="0 0 24 24" stroke-width="1.8"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M10 9l5 3-5 3V9z" fill="currentColor" stroke="none"/></svg></a>
+  <a class="nav-item" href="/"><svg viewBox="0 0 24 24" stroke-width="1.8"><path d="M9 3H5a2 2 0 00-2 2v4m6-6h10a2 2 0 012 2v4M9 3v18m0 0h10a2 2 0 002-2v-4M9 21H5a2 2 0 01-2-2v-4m0 0h18"/></svg></a>
+  <a class="nav-item" href="/pages/chat.html"><svg viewBox="0 0 24 24" stroke-width="1.8"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg></a>
+  <div class="sidebar-spacer"></div>
+  <a class="nav-item" href="/"><svg viewBox="0 0 24 24" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg></a>
+</nav>
+
+<!-- Main -->
+<div class="main">
+  <div class="top-bar">
+    <div class="page-title">Games</div>
+    <div class="page-count" id="game-count">...</div>
+    <div class="source-tabs">
+      <button class="src-tab active" id="tab-gnmath" onclick="switchSource('gnmath')">GN-Math</button>
+      <button class="src-tab" id="tab-kronos" onclick="switchSource('kronos')">KRONOS</button>
+    </div>
+  </div>
+  <div class="search-row">
+    <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.35-4.35"/></svg>
+    <input id="game-search" type="text" placeholder="Search games...">
+  </div>
+  <div class="games-grid" id="games-grid"></div>
+</div>
+
+<script>
+const COVERS   = 'https://cdn.jsdelivr.net/gh/freebuisness/covers@main';
+const HTML_CDN = 'https://cdn.jsdelivr.net/gh/freebuisness/html@main';
+const ZONES_URL = 'https://cdn.jsdelivr.net/gh/freebuisness/assets@latest/zones.json';
+const KRONOS_BASE = 'https://raw.githubusercontent.com/imdum12312/KRONOS/main/public/game/';
+
+const KRONOS_GAMES = [{"name":"1","file":"cl1.html"},{"name":"2048","file":"cl2048.html"},{"name":"9007199254740992","file":"cl9007199254740992.html"},{"name":"007 Nightfire","file":"clnightfire.html"},{"name":"1 On 1 Soccer","file":"cl1on1soccer.html"},{"name":"1 On 1 Tennis","file":"cl1v1tennis.html"},{"name":"10 Bullets","file":"cl10bullet.html"},{"name":"10 Minutes Till Dawn","file":"cl10minutestildawn.html"},{"name":"10 More Bullets","file":"cl10morebullets.html"},{"name":"1v1.lol","file":"cl1v1maybeidk.html"},{"name":"2048 Cupcakes","file":"cl2048cupcakes.html"},{"name":"A Dance of Fire and Ice","file":"clADOFAI.html"},{"name":"A Dark Room","file":"clADarkRoom.html"},{"name":"A Small World Cup","file":"clasmallworldcup.html"},{"name":"Achievement Unlocked","file":"clachievementunlocked.html"},{"name":"Achievement Unlocked 2","file":"clachievmentunlocked2.html"},{"name":"Achievement Unlocked 3","file":"clachievmentunlocked3.html"},{"name":"Achilles","file":"clachillies1fr.html"},{"name":"Achilles 2","file":"clachillies2.html"},{"name":"Adventure Capitalist","file":"clAdventureCapatalist.html"},{"name":"Age of War","file":"clageofwar.html"},{"name":"Age of War 2","file":"clageofwar2.html"},{"name":"Alien Hominid","file":"clalienhominid.html"},{"name":"Among Us","file":"clamongus.html"},{"name":"Angry Birds","file":"clangrybirds.html"},{"name":"Angry Birds Space","file":"clangry-birdsspace.html"},{"name":"Antimatter Dimensions","file":"clantimatterdimensions.html"},{"name":"Apple Shooter","file":"clappleshooter.html"},{"name":"Apple Worm","file":"clappleworm.html"},{"name":"Archery World Tour","file":"clarcheryworldtour.html"},{"name":"Awesome Tanks","file":"clawesometanks.html"},{"name":"Awesome Tanks 2","file":"clawesometanks2.html"},{"name":"Bacon May Die","file":"clbaconmaydie.html"},{"name":"Bad Ice Cream","file":"clbadicecream.html"},{"name":"Bad Ice Cream 2","file":"clbadicecream2.html"},{"name":"Bad Ice Cream 3","file":"clbadicecream3.html"},{"name":"Bad Time Simulator","file":"clbadtimesim.html"},{"name":"Baldi's Basics","file":"clbaldisbasics.html"},{"name":"Basketball Legends","file":"clbballlegend.html"},{"name":"Basketball Stars","file":"clbasketballstars.html"},{"name":"Basket Random","file":"clbasketrandom.html"},{"name":"Binding of Isaac","file":"cltboilambeternal.html"},{"name":"Bitlife","file":"clbitlife.html"},{"name":"Bleach vs. Naruto","file":"clbleachvsnaruto.html"},{"name":"Block Blast","file":"clblockblast.html"},{"name":"Blockpost","file":"clblockpost.html"},{"name":"Bloons","file":"clbloons.html"},{"name":"Bloons 2","file":"clbloons2.html"},{"name":"BTD3","file":"clbloonsTD3.html"},{"name":"BTD4","file":"clbloonsTD4.html"},{"name":"BTD5","file":"clbtd5.html"},{"name":"Bloxorz","file":"clbloxorz.html"},{"name":"Bob the Robber","file":"clbobtherobber.html"},{"name":"Bob the Robber 2","file":"clbobtherobber2.html"},{"name":"Bob the Robber 5","file":"clbobtherobber5.html"},{"name":"Bomberman","file":"clbomberman.html"},{"name":"Bouncy Basketball","file":"clbouncybasketball.html"},{"name":"Bowmasters","file":"clbowmaster.html"},{"name":"Boxing Random","file":"clboxingrandom.html"},{"name":"Bubble Tanks","file":"clbubbletanks.html"},{"name":"BuildNow.GG","file":"clbuildnowgg.html"},{"name":"Burrito Bison","file":"clburritobison.html"},{"name":"Burrito Bison Revenge","file":"clburritobisonrevenge.html"},{"name":"Cactus Mccoy","file":"clcactusmccoy.html"},{"name":"Cactus Mccoy 2","file":"clcactusmccoy2.html"},{"name":"Call of Battle","file":"clcallofbattle.html"},{"name":"Capybara Clicker","file":"clcapybaraclicker.html"},{"name":"Castaway","file":"clcastaway.html"},{"name":"Cat Mario","file":"clcatmariogood.html"},{"name":"Cave Story","file":"clcavestory.html"},{"name":"Celeste Pico","file":"clceleste.html"},{"name":"Chaos Faction 2","file":"clchaosfaction2.html"},{"name":"Chess","file":"clchess.html"},{"name":"Chrono Trigger","file":"clchronotrigger.html"},{"name":"Civiballs","file":"clciviballs.html"},{"name":"Cluster Rush","file":"clclusterrush.html"},{"name":"Cookie Clicker","file":"clcookie-clicker.html"},{"name":"Crossy Road","file":"clcrossyroad.html"},{"name":"Cut the Rope","file":"clcuttherope.html"},{"name":"Dad n Me","file":"cldadnme.html"},{"name":"Dadish","file":"cldadish.html"},{"name":"Dead Zed","file":"cldeadzed.html"},{"name":"Dead Zed 2","file":"cldeadzed2.html"},{"name":"Death Run","file":"cldeathrun.html"},{"name":"Decision 3","file":"cldecision3.html"},{"name":"Defend Your Nuts 2","file":"cldefendyournuts2.html"},{"name":"Deltarune","file":"cldeltarune.html"},{"name":"Dino Run","file":"cldinorun.html"},{"name":"Doge Miner 2","file":"cldogeminer2.html"},{"name":"Doki Doki Literature Club","file":"cldokidokiliteratureclub.html"},{"name":"Donkey Kong Country","file":"cldonkeykongcountry.html"},{"name":"Donkey Kong Country 2","file":"cldonkeykongcountry2.html"},{"name":"Doodle Jump","file":"cldoodlejumpgoober.html"},{"name":"Doom 2","file":"cldoom2.html"},{"name":"Doomz.io","file":"cldoomzio.html"},{"name":"Drift Boss","file":"cldriftboss.html"},{"name":"Drift Hunters","file":"cldrifthuntersmerge.html"},{"name":"Drive Mad","file":"cldrivemady.html"},{"name":"Duck Life","file":"clducklife.html"},{"name":"Duck Life 2","file":"clducklife2.html"},{"name":"Duck Life 3","file":"clducklife3.html"},{"name":"Duck Life 4","file":"clducklife4.html"},{"name":"Ducklings.io","file":"clducklingsio.html"},{"name":"Earn to Die","file":"clearntodie.html"},{"name":"Earn to Die 2","file":"clearntodie2.html"},{"name":"Eggy Car","file":"cleggycar.html"},{"name":"Electricman 2","file":"clelectricman2.html"},{"name":"Endless War 7","file":"clendlesswar7.html"},{"name":"Epic Battle Fantasy 5","file":"clepicbattlefantasy5.html"},{"name":"Escape Road","file":"clescaperoad.html"},{"name":"F-Zero","file":"clfzero.html"},{"name":"Fall Guys","file":"clfallguys.html"},{"name":"Fancy Pants Adventure","file":"clfancypantsadventure.html"},{"name":"Fancy Pants Adventure 2","file":"clfancypantsadventure2.html"},{"name":"Final Fantasy VI","file":"clff6.html"},{"name":"Fireboy and Watergirl","file":"clfireboyandwatergirl.html"},{"name":"Fireboy and Watergirl 2","file":"clfireboyandwatergirl2.html"},{"name":"Fireboy and Watergirl 3","file":"clfireboyandwatergirl3.html"},{"name":"FNAF","file":"clFNAF.html"},{"name":"FNAF 2","file":"clFNAF2.html"},{"name":"FNAF 3","file":"clFNAF3.html"},{"name":"FNAF 4","file":"clFNAF4.html"},{"name":"FNAF Sister Location","file":"clfnafsl.html"},{"name":"FNAF Ultimate Custom Night","file":"clfnafucn.html"},{"name":"FNAF World","file":"clfnafworldd.html"},{"name":"Flappy Bird","file":"clflappybird.html"},{"name":"Friday Night Funkin","file":"clfridaynightfunkin.html"},{"name":"FNF B-Sides","file":"clfnfbside.html"},{"name":"FNF HD","file":"clfnfhd.html"},{"name":"FNF Indie Cross","file":"clfnfindiecross.html"},{"name":"FNF Mario's Madness","file":"clmariomadness.html"},{"name":"FNF Soft","file":"clfnfsoft.html"},{"name":"FNF VS Impostor v4","file":"clfnfimposterv4.html"},{"name":"FNF vs Shaggy","file":"clshaggy.html"},{"name":"FNF vs Tricky","file":"clfnftricky.html"},{"name":"FNF vs Whitty","file":"clfnfwhitty.html"},{"name":"Football Legends","file":"clfootballlegends.html"},{"name":"G-Switch","file":"clgswitch.html"},{"name":"G-Switch 2","file":"clgswitch2.html"},{"name":"Geometry Dash Lite","file":"clgdlite.html"},{"name":"Geometry Dash Subzero","file":"clgdsubzero.html"},{"name":"Geometry Dash World","file":"clgdworld.html"},{"name":"Getaway Shootout","file":"clgetawayshootout.html"},{"name":"Gold Miner","file":"clgoldminer.html"},{"name":"Google Dino","file":"clgoogledino.html"},{"name":"Gorilla Tag","file":"clgorillatag.html"},{"name":"Granny","file":"clgrannyy.html"},{"name":"Granny 2","file":"clgranny22.html"},{"name":"Grimace's Birthday","file":"clgrimacebirthday.html"},{"name":"Gun Blood","file":"clgunblood.html"},{"name":"Gun Mayhem","file":"clgunmayhem.html"},{"name":"Gun Mayhem 2","file":"clgunmayhem2goof.html"},{"name":"Happy Wheels","file":"clhappywheels.html"},{"name":"Hanger","file":"clhanger.html"},{"name":"Hanger 2","file":"clhanger2.html"},{"name":"Henry Stickmin Breaking The Bank","file":"clstickminbreakingbank.html"},{"name":"Henry Stickmin Fleeing The Complex","file":"clstickminfleecomplex.html"},{"name":"Henry Stickmin Infiltrating The Airship","file":"clstickminairship.html"},{"name":"Hill Climb Racing Lite","file":"clhillclimbracinglite.html"},{"name":"Hole.io","file":"clholeio.html"},{"name":"Hollow Knight Demake","file":"clhollowknight.html"},{"name":"House of Hazards","file":"clhouseofhazards.html"},{"name":"Idle Breakout","file":"clidlebreakout.html"},{"name":"Infinite Craft","file":"clinfinitecraft.html"},{"name":"Into Space 2","file":"clintospace2.html"},{"name":"Iron Snout","file":"clironsnout.html"},{"name":"Jacksmith","file":"cljacksmithencryptedorsmthn.html"},{"name":"Jetpack Joyride","file":"cljetpackjoyride.html"},{"name":"Johnny Upgrade","file":"cljohnnyupgrade.html"},{"name":"Justfall.lol","file":"cljustfalllol.html"},{"name":"Kaizo Mario World","file":"clkaizomarioworld.html"},{"name":"Karlson","file":"clkarlson.html"},{"name":"Kirby Super Star","file":"clkirbysuperstar.html"},{"name":"Kirby's Adventure","file":"clkirbysadventure.html"},{"name":"Knightmare Tower","file":"clknightmaretower.html"},{"name":"Kour.io","file":"clkourio.html"},{"name":"Learn to Fly","file":"cllearntofly.html"},{"name":"Learn to Fly 2","file":"cllearntofly2.html"},{"name":"Learn to Fly 3","file":"cllearntofly3.html"},{"name":"Level Devil","file":"clleveldevil.html"},{"name":"Little Alchemy 2","file":"cllittlealchemy2.html"},{"name":"Madalin Stunt Cars 2","file":"clmadstuntcars2.html"},{"name":"Madalin Stunt Cars Multiplayer","file":"clmadalinstuntcarsmultiplayerfixed.html"},{"name":"Madness Interactive","file":"clmadnessinteractive.html"},{"name":"Madness Project Nexus","file":"clmadnesscombatnexus.html"},{"name":"Mario and Luigi Superstar Saga","file":"clmarioandluigisuperstarsaga.html"},{"name":"Mega Man","file":"clmegaman.html"},{"name":"Mega Man X","file":"clmegamanx.html"},{"name":"Melon Playground","file":"clmelonplayground.html"},{"name":"Metal Slug","file":"clmetalslug.html"},{"name":"Metroid Fusion","file":"clmetroidfusion.html"},{"name":"Minecraft 1.12.2","file":"Eaglercraft1.12.html"},{"name":"Minecraft Tower Defense","file":"clminecrafttowerdefense.html"},{"name":"Monkey Mart","file":"clmonkeymart.html"},{"name":"Mortal Kombat","file":"clmortalkombat.html"},{"name":"Mortal Kombat 2","file":"clmortalkombat2.html"},{"name":"MotoX3m","file":"clmotox3mm.html"},{"name":"MotoX3m Pool Party","file":"clmotox3mpoolparty.html"},{"name":"MotoX3m Winter","file":"clmotox3mwinter.html"},{"name":"My Friend Pedro","file":"clmyfriendpedro.html"},{"name":"N","file":"cln.html"},{"name":"OVO","file":"clovofixed.html"},{"name":"Pac-man","file":"clpacman.html"},{"name":"Papa's Burgeria","file":"clpapasburgerIIIAAAAA.html"},{"name":"Papa's Freezeria","file":"clpapasfreezeria.html"},{"name":"Papa's Pizzeria","file":"clpizzapapa.html"},{"name":"Paper.io","file":"clpaperio.html"},{"name":"Plants vs. Zombies","file":"clpvz.html"},{"name":"Pokemon Emerald","file":"clpokemonemerald.html"},{"name":"Pokemon Emerald Kaizo","file":"clpokemonemeraldkaizo.html"},{"name":"Pokemon Emerald Rouge","file":"clPokemonemeraldrouge.html"},{"name":"Pokemon Firered","file":"clpokemonfirered.html"},{"name":"Pokemon Gold","file":"clpokemongold.html"},{"name":"Pokemon Mystery Dungeon","file":"clpokemonmysterydungeon.html"},{"name":"Pokemon Radical Red","file":"clradicalred.html"},{"name":"Pokemon Silver","file":"clpokemonsilver.html"},{"name":"Pokemon Unbound","file":"clpokemonunbound.html"},{"name":"Poly Track","file":"polytrackbutnotflagged.html"},{"name":"Portal Flash","file":"clportalflash.html"},{"name":"QWOP","file":"clqwop.html"},{"name":"Raft Wars","file":"clraftwars.html"},{"name":"Raft Wars 2","file":"clraftwars2.html"},{"name":"Ragdoll Archers","file":"clragdollarchers.html"},{"name":"Raze","file":"clraze.html"},{"name":"Raze 2","file":"clraze2.html"},{"name":"Raze 3","file":"clraze3.html"},{"name":"Red Ball 4","file":"clRedBall4.html"},{"name":"Retro Bowl","file":"clretrobowl.html"},{"name":"Retro Bowl College","file":"clretrobowlcollege.html"},{"name":"Riddle School","file":"clriddleschool.html"},{"name":"Riddle School 2","file":"clriddleschool2.html"},{"name":"Riddle School 3","file":"clriddleschool3.html"},{"name":"Riddle Transfer","file":"clriddletransfer.html"},{"name":"Rooftop Snipers","file":"clrooftopsnipers.html"},{"name":"Rooftop Snipers 2","file":"clrooftopsnipers2.html"},{"name":"Run 3","file":"clrun3.html"},{"name":"Sandboxels","file":"clsandboxels.html"},{"name":"Short Life","file":"clshortlife.html"},{"name":"Slope","file":"clslopeplus.html"},{"name":"Slope 3","file":"clslope3.html"},{"name":"Slow Roads","file":"clslowroads.html"},{"name":"Smash Karts","file":"clsmashkartsworking.html"},{"name":"Snow Rider 3D","file":"clsnowrider.html"},{"name":"Soccer Random","file":"clsoccerrandomgood.html"},{"name":"Solar Smash","file":"clsolarsmash.html"},{"name":"Sonic the Hedgehog","file":"clsonicthehedgehog.html"},{"name":"Sonic the Hedgehog 2","file":"clsonicthehedgehog2.html"},{"name":"Sonic 3 and Knuckles","file":"clsonic3andknuckles.html"},{"name":"Sonic Advance","file":"clsonicadvance.html"},{"name":"Spelunky Classic HD","file":"clspelunky.html"},{"name":"Sprunki","file":"clsprunki.html"},{"name":"Stick War","file":"clstickwar.html"},{"name":"Stick War 2","file":"clstickwar2.html"},{"name":"Stickman Hook","file":"clstickmanhook.html"},{"name":"Strike Force Heroes","file":"clstrikeforceheroes.html"},{"name":"Strike Force Heroes 2","file":"clstrikeforceheroes2.html"},{"name":"Strike Force Heroes 3","file":"clstrikeforceheroes3.html"},{"name":"Subway Surfers Miami","file":"clsubwaysurfersmiami.html"},{"name":"Super Mario Bros","file":"clsupermariobros.html"},{"name":"Super Mario Bros 3","file":"clmario3.html"},{"name":"Super Mario Kart","file":"clsupermariokart.html"},{"name":"Super Mario World","file":"clsupermarioworld.html"},{"name":"Super Mario 64","file":"clmario64webgl.html"},{"name":"Super Smash Flash 2","file":"clsupersmashflash2.html"},{"name":"Superhot","file":"clsuperhot.html"},{"name":"Swords and Souls","file":"clswordsandsouls.html"},{"name":"Temple of Boom","file":"cltempleofboom.html"},{"name":"Temple Run 2","file":"cltemplerun2.html"},{"name":"Territorial.io","file":"clterritorialio.html"},{"name":"Tetris","file":"cltetris.html"},{"name":"The Impossible Quiz","file":"climpossiblequiz.html"},{"name":"The Impossible Quiz 2","file":"climpossiblequiz2.html"},{"name":"The Last Stand 2","file":"clthelaststand2.html"},{"name":"World's Hardest Game","file":"clworldshardestgame.html"},{"name":"World's Hardest Game 2","file":"clworldshardestgame2.html"},{"name":"Time Shooter 3","file":"cltimeshooter3.html"},{"name":"Tiny Fishing","file":"cltinyfishing.html"},{"name":"Tomb of the Mask","file":"cltotm.html"},{"name":"Toss the Turtle","file":"cltosstheturtle.html"},{"name":"Tunnel Rush","file":"cltunnelrush.html"},{"name":"Undertale Yellow","file":"clundertaleyellow.html"},{"name":"Uno","file":"cluno.html"},{"name":"Vampire Survivors","file":"clvampiresurvivors.html"},{"name":"Vex","file":"clvex.html"},{"name":"Vex 3","file":"clvex3.html"},{"name":"Vex 4","file":"clvex4.html"},{"name":"Vex 5","file":"clvex5.html"},{"name":"Vex 6","file":"clvex6.html"},{"name":"Vex 7","file":"clvex7.html"},{"name":"Warioware Inc","file":"clwariowareinc.html"},{"name":"Wheely","file":"clwheely.html"},{"name":"Wordle","file":"clwordle.html"},{"name":"Yohoho.io","file":"clyohohoio.html"},{"name":"Zombotron","file":"clzombotron.html"},{"name":"Zombotron 2","file":"clzombotron2.html"},{"name":"Zuma","file":"clzuma.html"}];
+
+// color palette for letter tiles
+const PALETTES=[
+  ['#1a1a2e','#e94560'],['#0d1b2a','#1b98e0'],['#1a0a2e','#9d4edd'],
+  ['#0a1f14','#2dc653'],['#1f1108','#f4831f'],['#1a1010','#e63946'],
+  ['#0a1a1a','#00b4d8'],['#1a1a0a','#c9b14a'],['#1a0a1a','#d63384'],
+  ['#0f1f0f','#4caf50'],['#1a0f00','#ff8800'],['#00101a','#00bfa5']
+];
+function palette(name){
+  let h=0;for(const c of name)h=(h*31+c.charCodeAt(0))&0xffff;
+  return PALETTES[h%PALETTES.length];
+}
+
+// state
+let curSource='gnmath';
+let gnmathGames=[];
+let curGame=null;
+
+// lazy load observer
+const imgObserver=new IntersectionObserver(entries=>{
+  entries.forEach(e=>{
+    if(e.isIntersecting){
+      const img=e.target;
+      if(img.dataset.src){
+        img.src=img.dataset.src;
+        img.removeAttribute('data-src');
+        imgObserver.unobserve(img);
+      }
+    }
+  });
+},{rootMargin:'200px'});
+
+function resolveUrl(u){
+  return (u||'').replace('{COVER_URL}',COVERS).replace('{HTML_URL}',HTML_CDN);
+}
+
+// ── Viewer ────────────────────────────────────────────────────
+const viewer=document.getElementById('viewer');
+const vFrame=document.getElementById('viewer-frame');
+
+function closeViewer(){
+  viewer.classList.remove('open');
+  setTimeout(()=>{vFrame.src='about:blank';},200);
+  curGame=null;
+}
+
+async function loadIntoViewer(name, fetchFn){
+  curGame={name,fetchFn};
+  document.getElementById('viewer-title').textContent=name;
+  vFrame.src='about:blank';
+  viewer.classList.add('open');
+  try{
+    const html=await fetchFn();
+    const blob=new Blob([html],{type:'text/html'});
+    vFrame.src=URL.createObjectURL(blob);
+  }catch{
+    vFrame.srcdoc=`<body style="background:#111;color:#666;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;font-size:14px;">Could not load game</body>`;
+  }
+}
+
+async function openGnMath(g){
+  loadIntoViewer(g.name,async()=>{
+    const url=resolveUrl(g.url);
+    const r=await fetch(url+'?t='+Date.now());
+    let h=await r.text();
+    if(h.trim().startsWith("Couldn't find")){
+      const r2=await fetch(g.url.replace('{COVER_URL}',COVERS).replace('{HTML_URL}','https://cdn.jsdelivr.net/gh/freebuisness/html@main')+'?t='+Date.now());
+      h=await r2.text();
+    }
+    return h;
+  });
+}
+
+async function openKronos(name,file){
+  loadIntoViewer(name,async()=>{
+    const r=await fetch(KRONOS_BASE+file);
+    if(!r.ok)throw new Error('404');
+    return r.text();
+  });
+}
+
+document.getElementById('vbtn-back').onclick=closeViewer;
+document.getElementById('vbtn-refresh').onclick=async()=>{
+  if(!curGame)return;
+  vFrame.src='about:blank';
+  try{const h=await curGame.fetchFn();vFrame.src=URL.createObjectURL(new Blob([h],{type:'text/html'}));}catch{}
+};
+document.getElementById('vbtn-blank').onclick=()=>{vFrame.src='about:blank';};
+document.getElementById('vbtn-full').onclick=()=>{
+  if(!document.fullscreenElement)vFrame.requestFullscreen?.();
+  else document.exitFullscreen?.();
+};
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&viewer.classList.contains('open'))closeViewer();
+});
+
+// ── Render ────────────────────────────────────────────────────
+const grid=document.getElementById('games-grid');
+const countEl=document.getElementById('game-count');
+const searchEl=document.getElementById('game-search');
+
+function makeCard(name, coverUrl, tags, onClick){
+  const [bg,accent]=palette(name);
+  const initial=name[0].toUpperCase();
+
+  const el=document.createElement('div');
+  el.className='game-card';
+
+  const thumb=document.createElement('div');
+  thumb.className='card-thumb';
+  thumb.style.background=bg;
+
+  const fallback=document.createElement('div');
+  fallback.className='thumb-fallback';
+  fallback.style.color=accent;
+  fallback.textContent=initial;
+  thumb.appendChild(fallback);
+
+  if(coverUrl){
+    const img=document.createElement('img');
+    img.dataset.src=coverUrl;
+    img.alt='';
+    img.onload=()=>{img.classList.add('loaded');};
+    img.onerror=()=>{img.remove();};
+    thumb.appendChild(img);
+    imgObserver.observe(img);
+  }
+
+  const label=document.createElement('div');
+  label.className='card-label';
+  label.textContent=name;
+  if(tags){
+    const sub=document.createElement('div');
+    sub.className='card-sublabel';
+    sub.textContent=tags;
+    label.appendChild(sub);
+  }
+
+  el.appendChild(thumb);
+  el.appendChild(label);
+  el.addEventListener('click',onClick);
+  return el;
+}
+
+function renderGnMath(q){
+  const list=q?gnmathGames.filter(g=>g.name.toLowerCase().includes(q.toLowerCase())):gnmathGames;
+  countEl.textContent=list.length;
+  grid.innerHTML='';
+  if(!list.length){grid.innerHTML='<div class="no-results">NO GAMES FOUND</div>';return;}
+  const frag=document.createDocumentFragment();
+  list.forEach(g=>{
+    const cover=g.cover?resolveUrl(g.cover):null;
+    const tags=(g.special||[]).slice(0,2).join(' · ')||null;
+    frag.appendChild(makeCard(g.name,cover,tags,()=>openGnMath(g)));
+  });
+  grid.appendChild(frag);
+}
+
+function renderKronos(q){
+  const list=q?KRONOS_GAMES.filter(g=>g.name.toLowerCase().includes(q.toLowerCase())):KRONOS_GAMES;
+  countEl.textContent=list.length;
+  grid.innerHTML='';
+  if(!list.length){grid.innerHTML='<div class="no-results">NO GAMES FOUND</div>';return;}
+  const frag=document.createDocumentFragment();
+  list.forEach(g=>{
+    frag.appendChild(makeCard(g.name,null,null,()=>openKronos(g.name,g.file)));
+  });
+  grid.appendChild(frag);
+}
+
+function renderCurrent(){
+  const q=searchEl.value.trim();
+  if(curSource==='gnmath')renderGnMath(q);
+  else renderKronos(q);
+}
+
+searchEl.addEventListener('input',renderCurrent);
+
+function switchSource(src){
+  curSource=src;
+  document.getElementById('tab-gnmath').classList.toggle('active',src==='gnmath');
+  document.getElementById('tab-kronos').classList.toggle('active',src==='kronos');
+  searchEl.value='';
+  renderCurrent();
+}
+
+// ── Load GN-Math ──────────────────────────────────────────────
+(async()=>{
+  grid.innerHTML='<div class="status-msg">Loading games...</div>';
+  try{
+    // try fresh commit sha
+    let url=ZONES_URL;
+    try{
+      const sha=(await (await fetch('https://raw.githubusercontent.com/gn-math/xml/refs/heads/main/sha.txt?t='+Date.now())).text()).trim();
+      if(sha)url=`https://cdn.jsdelivr.net/gh/freebuisness/assets@${sha}/zones.json`;
+    }catch{}
+    gnmathGames=await(await fetch(url+'?t='+Date.now())).json();
+    renderCurrent();
+  }catch{
+    gnmathGames=[];
+    grid.innerHTML='<div class="no-results">Failed to load GN-Math</div>';
+    countEl.textContent='0';
+  }
+})();
+</script>
+</body>
+</html>
