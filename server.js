@@ -9,16 +9,17 @@ import { createServer } from "node:http";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const bare = createBareServer("/bare/");
+const bare = createBareServer("/api/v1/bare/");
 const __dirname = join(fileURLToPath(import.meta.url), "..");
 const app = express();
 const port = parseInt(process.env.PORT || "") || 8080;
 
 app.use(express.static("./public"));
-app.use("/uv/", express.static(uvPath));
-app.use("/epoxy/", express.static(epoxyPath));
-app.use("/baremux/", express.static(baremuxPath));
-app.use("/baremod/", express.static(bareModulePath));
+app.use("/api/v1/uv/", express.static(uvPath));
+app.use("/api/v1/epoxy/", express.static(epoxyPath));
+app.use("/api/v1/baremux/", express.static(baremuxPath));
+app.use("/api/v1/baremod/", express.static(bareModulePath));
+app.use("/api/v1/scram/", express.static("./public/scram"));
 
 app.use((req, res) => {
     res.status(404).sendFile(join(__dirname, "public", "404.html"));
@@ -35,7 +36,7 @@ server.on("request", (req, res) => {
 });
 
 server.on("upgrade", (req, socket, head) => {
-    if (req.url.endsWith("/wisp/")) {
+    if (req.url.endsWith("/api/v1/wisp/")) {
         wisp.routeRequest(req, socket, head);
     } else if (bare.shouldRoute(req)) {
         bare.routeUpgrade(req, socket, head);

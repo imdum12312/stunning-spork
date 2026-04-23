@@ -6,9 +6,9 @@
 <title>Kronos</title>
 <link rel="icon" type="image/x-icon" href="https://pbs.twimg.com/profile_images/1676663837423194112/yw0xwYoT_400x400.jpg">
 
-<script src="/uv/uv.bundle.js"></script>
-<script src="/uv/uv.config.js"></script>
-<script src="/baremux/index.js"></script>
+<script src="/api/v1/uv/uv.bundle.js"></script>
+<script src="/api/v1/uv/uv.config.js"></script>
+<script src="/api/v1/baremux/index.js"></script>
 
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
@@ -215,20 +215,20 @@ iframe{
 //          INIT            //
 //////////////////////////////
 
-const wispURL = (location.protocol === "https:" ? "wss" : "ws") + "://" + location.host + "/wisp/";
-const conn = new BareMux.BareMuxConnection("/baremux/worker.js");
+const wispURL = (location.protocol === "https:" ? "wss" : "ws") + "://" + location.host + "/api/v1/wisp/";
+const conn = new BareMux.BareMuxConnection("/api/v1/baremux/worker.js");
 
 let scramjet = null;
 
 async function initScramjet() {
     if (scramjet) return;
-    await import("/scram/scramjet.all.js");
+    await import("/api/v1/scram/scramjet.all.js");
     const { ScramjetController } = window.$scramjetLoadController();
     scramjet = new ScramjetController({
         files: {
-            wasm: "/scram/scramjet.wasm.wasm",
-            all: "/scram/scramjet.all.js",
-            sync: "/scram/scramjet.sync.js",
+            wasm: "/api/v1/scram/scramjet.wasm.wasm",
+            all: "/api/v1/scram/scramjet.all.js",
+            sync: "/api/v1/scram/scramjet.sync.js",
         },
         siteFlags: {
             "https://www.google.com/(search|sorry).*": { naiiveRewriter: true },
@@ -246,7 +246,7 @@ async function registerSWs() {
         console.warn("ScramJet SW failed:", e);
     }
     try {
-        await navigator.serviceWorker.register("/uv/sw.js", { scope: "/uv/service/" });
+        await navigator.serviceWorker.register("/api/v1/uv/sw.js", { scope: "/api/v1/uv/service/" });
     } catch (e) {
         console.warn("UV SW failed:", e);
     }
@@ -254,7 +254,7 @@ async function registerSWs() {
 
 async function setupTransport() {
     if (!await conn.getTransport()) {
-        await conn.setTransport("/epoxy/index.mjs", [{ wisp: wispURL }]);
+        await conn.setTransport("/api/v1/epoxy/index.mjs", [{ wisp: wispURL }]);
     }
 }
 
